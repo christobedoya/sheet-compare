@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sheet Comparator</title>
+
+  <!-- Office.js -->
+  <script type="text/javascript" src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+
+  <style>
+    /* ── Reset / Base ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 13px;
+      color: #201f1e;
+      background: #f3f2f1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* ── Header ───────────────────────────────────────────────── */
+    .header {
+      background: #0078d4;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .header svg { flex-shrink: 0; }
+    .header-title { font-size: 15px; font-weight: 600; }
+    .header-sub   { font-size: 11px; opacity: 0.85; }
+
+    /* ── Main content ─────────────────────────────────────────── */
+    .pane {
+      flex: 1;
+      padding: 14px 14px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ── Card ─────────────────────────────────────────────────── */
+    .card {
+      background: #fff;
+      border: 1px solid #e1dfdd;
+      border-radius: 4px;
+      padding: 14px 14px 12px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #605e5c;
+      margin-bottom: 10px;
+    }
+
+    /* ── Form controls ────────────────────────────────────────── */
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    label { font-size: 12px; font-weight: 600; color: #323130; }
+    label span { font-weight: 400; color: #605e5c; }
+
+    select {
+      height: 30px;
+      border: 1px solid #8a8886;
+      border-radius: 2px;
+      padding: 0 8px;
+      font-size: 13px;
+      font-family: inherit;
+      color: #201f1e;
+      background: #fff;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.1s;
+    }
+    select:focus { border-color: #0078d4; box-shadow: 0 0 0 1px #0078d4; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .check-row input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: #0078d4; }
+    .check-row label { font-size: 12px; font-weight: 400; color: #323130; cursor: pointer; }
+
+    /* ── Buttons ──────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 2px;
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.1s, opacity 0.1s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #0078d4; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #106ebe; }
+    .btn-secondary { background: #f3f2f1; color: #323130; border: 1px solid #8a8886; }
+    .btn-secondary:hover:not(:disabled) { background: #edebe9; }
+    .btn-full { width: 100%; }
+
+    .btn-row { display: flex; gap: 8px; }
+
+    /* ── Status / spinner ─────────────────────────────────────── */
+    #status {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #deecf9;
+      border: 1px solid #0078d4;
+      border-radius: 3px;
+      font-size: 12px;
+      color: #004578;
+    }
+    #status.visible { display: flex; }
+    #status.error   { background: #fde7e9; border-color: #d13438; color: #a4262c; }
+    #status.success { background: #dff6dd; border-color: #107c10; color: #054b16; }
+
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid #0078d4;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Summary badges ───────────────────────────────────────── */
+    .summary-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      padding: 8px 14px;
+      min-width: 72px;
+      flex: 1;
+    }
+    .badge-count { font-size: 22px; font-weight: 700; line-height: 1; }
+    .badge-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 3px; opacity: 0.85; }
+    .badge-diff   { background: #fff4ce; color: #7d5700; border: 1px solid #f0c000; }
+    .badge-added  { background: #dff6dd; color: #054b16; border: 1px solid #57a300; }
+    .badge-removed{ background: #fde7e9; color: #a4262c; border: 1px solid #e81123; }
+
+    /* ── Results sections ─────────────────────────────────────── */
+    .result-section { margin-top: 12px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .section-title.diff-title   { color: #7d5700; }
+    .section-title.added-title  { color: #054b16; }
+    .section-title.removed-title{ color: #a4262c; }
+    .section-count { font-size: 11px; color: #605e5c; }
+
+    /* ── Tables ───────────────────────────────────────────────── */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #e1dfdd;
+      border-radius: 3px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th {
+      background: #f3f2f1;
+      padding: 6px 8px;
+      text-align: left;
+      font-weight: 600;
+      border-bottom: 1px solid #e1dfdd;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+    }
+    td {
+      padding: 5px 8px;
+      border-bottom: 1px solid #f3f2f1;
+      vertical-align: top;
+      word-break: break-word;
+      max-width: 160px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f3f2f1; }
+
+    .val-old { color: #a4262c; text-decoration: line-through; font-style: italic; }
+    .val-new  { color: #107c10; font-weight: 600; }
+    .key-cell { font-weight: 600; color: #0078d4; white-space: nowrap; }
+
+    .tag-added   { display: inline-block; background: #dff6dd; color: #054b16; border-radius: 2px; padding: 1px 5px; font-size: 10px; font-weight: 700; }
+    .tag-removed { display: inline-block; background: #fde7e9; color: #a4262c; border-radius: 2px; padding: 1px 5px; font-size: 10px; font-weight: 700; }
+
+    /* ── Empty state ──────────────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 20px;
+      color: #605e5c;
+      font-size: 12px;
+    }
+    .empty-state svg { display: block; margin: 0 auto 8px; opacity: 0.4; }
+
+    /* ── Hidden ───────────────────────────────────────────────── */
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="3" width="9" height="18" rx="1" fill="white" fill-opacity="0.3" stroke="white" stroke-width="1.5"/>
+      <rect x="13" y="3" width="9" height="18" rx="1" fill="white" fill-opacity="0.3" stroke="white" stroke-width="1.5"/>
+      <path d="M7 8h4M7 12h4M7 16h4" stroke="white" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M15 8h4M15 12h4M15 16h4" stroke="white" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div class="header-title">Sheet Comparator</div>
+      <div class="header-sub">Compare two sheets by key column</div>
+    </div>
+  </div>
+
+  <div class="pane">
+
+    <!-- Sheet selection -->
+    <div class="card">
+      <div class="card-title">Sheet Selection</div>
+
+      <div class="field">
+        <label for="sheet1-select">Base Sheet <span>(original / older)</span></label>
+        <select id="sheet1-select">
+          <option value="">— Loading sheets… —</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="sheet2-select">Compare Sheet <span>(new / updated)</span></label>
+        <select id="sheet2-select">
+          <option value="">— Loading sheets… —</option>
+        </select>
+      </div>
+
+      <div class="check-row">
+        <input type="checkbox" id="case-sensitive" />
+        <label for="case-sensitive">Case-sensitive comparison</label>
+      </div>
+      <div class="check-row" style="margin-top:6px;">
+        <input type="checkbox" id="highlight-cells" checked />
+        <label for="highlight-cells">Highlight differences in Compare Sheet</label>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="btn-row">
+      <button id="btn-compare" class="btn btn-primary" style="flex:1;" disabled>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M1 3h6v2H1V3zm0 4h6v2H1V7zm0 4h6v2H1v-2zm8-8h6v2H9V3zm0 4h6v2H9V7zm0 4h6v2H9v-2z"/>
+        </svg>
+        Compare Sheets
+      </button>
+      <button id="btn-clear" class="btn btn-secondary" disabled>Clear</button>
+    </div>
+
+    <!-- Status bar -->
+    <div id="status">
+      <div class="spinner" id="status-spinner"></div>
+      <span id="status-text">Comparing…</span>
+    </div>
+
+    <!-- Results -->
+    <div id="results" class="hidden">
+
+      <!-- Summary -->
+      <div class="card">
+        <div class="card-title">Summary</div>
+        <div class="summary-row">
+          <div class="badge badge-diff">
+            <div class="badge-count" id="count-diff">0</div>
+            <div class="badge-label">Changes</div>
+          </div>
+          <div class="badge badge-added">
+            <div class="badge-count" id="count-added">0</div>
+            <div class="badge-label">Added</div>
+          </div>
+          <div class="badge badge-removed">
+            <div class="badge-count" id="count-removed">0</div>
+            <div class="badge-label">Removed</div>
+          </div>
+        </div>
+        <div style="margin-top:8px;font-size:11px;color:#605e5c;" id="compare-label"></div>
+      </div>
+
+      <!-- Changed cells -->
+      <div class="result-section" id="section-diffs">
+        <div class="section-header">
+          <span class="section-title diff-title">Changed Cells</span>
+          <span class="section-count" id="diff-row-count"></span>
+        </div>
+        <div class="table-wrap" id="diff-table-wrap"></div>
+      </div>
+
+      <!-- Added rows -->
+      <div class="result-section" id="section-added">
+        <div class="section-header">
+          <span class="section-title added-title">Added Rows</span>
+          <span class="section-count" id="added-row-count"></span>
+        </div>
+        <div class="table-wrap" id="added-table-wrap"></div>
+      </div>
+
+      <!-- Removed rows -->
+      <div class="result-section" id="section-removed">
+        <div class="section-header">
+          <span class="section-title removed-title">Removed Rows</span>
+          <span class="section-count" id="removed-row-count"></span>
+        </div>
+        <div class="table-wrap" id="removed-table-wrap"></div>
+      </div>
+
+    </div>
+
+    <!-- Initial empty state -->
+    <div id="empty-state" class="empty-state card">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="3" width="9" height="18" rx="1" stroke="#605e5c" stroke-width="1.5"/>
+        <rect x="13" y="3" width="9" height="18" rx="1" stroke="#605e5c" stroke-width="1.5"/>
+        <path d="M7 8h4M7 12h4M7 16h4M15 8h4M15 12h4" stroke="#605e5c" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      Select two sheets above and click <strong>Compare Sheets</strong>
+    </div>
+
+  </div>
+
+  <script src="taskpane.js"></script>
+</body>
+</html>
